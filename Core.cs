@@ -70,9 +70,14 @@ namespace EternalCycleServer
                     new FuckMongoIdPatch3().Enable();
                     new FuckMongoIdPatch4().Enable();
                     new FuckParentIdPatch().Enable();
+                    // 战利品探针（临时诊断用）
+                    new LootResponseProbePatch().Enable();
+                    Utils.commonLogger.Info("[战利品探针] LootResponseProbePatch 已启用");
                 }
                 catch (Exception ex)
                 {
+                    // 原来是空 catch —— 哪个补丁 Enable() 一炸就整个静默，其后的补丁全都不启用，还查无实据。
+                    Utils.commonLogger.Error($"[永恒时序] 补丁启用中断（其后的补丁未启用）：{ex.Message}", ex);
                 }
             }
         }

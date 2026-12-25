@@ -135,9 +135,9 @@ namespace EternalCycleServer
             var rewards = new List<List<Item>>();
             var unlockedWeaponCrates = new HashSet<MongoId>
         {
-            ItemTpl.RANDOMLOOTCONTAINER_ARENA_WEAPONCRATE_VIOLET_OPEN,
-            ItemTpl.RANDOMLOOTCONTAINER_ARENA_WEAPONCRATE_BLUE_OPEN,
-            ItemTpl.RANDOMLOOTCONTAINER_ARENA_WEAPONCRATE_GREEN_OPEN,
+            ItemTpl.ARENACONTAINER_ARENA_WEAPONCRATE_VIOLET_OPEN,
+            ItemTpl.ARENACONTAINER_ARENA_WEAPONCRATE_BLUE_OPEN,
+            ItemTpl.ARENACONTAINER_ARENA_WEAPONCRATE_GREEN_OPEN,
         };
             var itemid = containerDetailsDb.Value.Id;
             var isadvbox = ItemUtils.AdvancedBoxData.ContainsKey(itemid);//false; //placeholder

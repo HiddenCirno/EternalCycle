@@ -64,23 +64,28 @@ namespace EternalCycleServer
                 if (location.StaticLoot == null) continue;
                 location.StaticLoot.AddTransformer(staticlootDict =>
                 {
+                    int scanned = 0, matched = 0, added = 0;
                     foreach (var loot in staticlootDict.Values)
                     {
+                        scanned++;
                         //防止重复战利品
                         if (loot.ItemDistribution.Any(d => d.Tpl == itemid)) continue;
                         //判断目标
                         var loottarget = loot.ItemDistribution.FirstOrDefault(l => l.Tpl == targetid);
                         if (loottarget != null)
                         {
+                            matched++;
                             //用工具类避免GC问题
                             loot.ItemDistribution = Utils.AddToArray(loot.ItemDistribution.ToArray(), new ItemDistribution
                             {
                                 Tpl = itemid,
                                 RelativeProbability = loottarget.RelativeProbability / relative
                             });
+                                added++;
                         }
                     }
-                    return staticlootDict;
+                                        LootProbe.Report("静态战利品", LocationNameOf(context, location), scanned, matched, added);
+return staticlootDict;
                 });
             }
         }
@@ -129,8 +134,10 @@ namespace EternalCycleServer
                 if (location.LooseLoot == null) continue;
                 location.LooseLoot.AddTransformer(looseloot =>
                 {
+                    int scanned = 0, matched = 0, added = 0;
                     foreach (var spawnpoint in looseloot.Spawnpoints)
                     {
+                        scanned++;
                         if (spawnpoint.Template?.Items == null || spawnpoint.ItemDistribution == null) continue;
                         //重复检查
                         if (spawnpoint.Template.Items.Any(i => i.Template == itemid)) continue;
@@ -138,6 +145,7 @@ namespace EternalCycleServer
                         var loottarget = spawnpoint.Template.Items.FirstOrDefault(i => i.Template == targetid);
                         if (loottarget != null)
                         {
+                            matched++;
                             var targetkey = $"{itemid}_{loottarget.Id}";
                             var lootid = targetkey.ConvertHashID();
 
@@ -156,10 +164,12 @@ namespace EternalCycleServer
                                     ComposedKey = new ComposedKey { Key = targetkey },
                                     RelativeProbability = disttarget.RelativeProbability / relative
                                 });
+                                added++;
                             }
                         }
                     }
-                    return looseloot;
+                                        LootProbe.Report("散落战利品", LocationNameOf(context, location), scanned, matched, added);
+return looseloot;
                 });
             }
         }
@@ -229,6 +239,50 @@ namespace EternalCycleServer
                     }
                     return looseloot;
                 });
+            }
+        }
+        /// <summary>
+        /// 探针用：反查 location 对象在位置字典里的键名（地图名）。
+        /// </summary>
+        private static string LocationNameOf(LoadModContext context, Location location)
+        {
+            if (location == null) return "?";
+            foreach (var kv in context.DB.GetLocations().GetDictionary())
+            {
+                if (ReferenceEquals(kv.Value, location)) return kv.Key;
+            }
+            return "?";
+        }
+    }
+
+    /// <summary>
+    /// 战利品注入探针 —— 临时诊断用，可随时删除。
+    /// 目的：确认 SPT 5.0 下 location 战利品的 LazyLoad transformer 是否真的被执行、
+    /// 目标匹配是否成功。每个 (类型, 地图) 最多输出两行：第一次执行、第一次命中。
+    /// </summary>
+    internal static class LootProbe
+    {
+        private static readonly HashSet<string> FirstRun = new HashSet<string>();
+        private static readonly HashSet<string> FirstHit = new HashSet<string>();
+        private static readonly object Gate = new object();
+
+        public static void Report(string kind, string location, int scanned, int matched, int added)
+        {
+            if (location == null) location = "?";
+            var key = kind + "/" + location;
+            bool logFirst, logHit = false;
+            lock (Gate)
+            {
+                logFirst = FirstRun.Add(key);
+                if (matched > 0) logHit = FirstHit.Add(key);
+            }
+            if (logFirst)
+            {
+                Utils.commonLogger.Info($"[战利品探针] {kind} {location}: transformer 已执行 — 扫描 {scanned}，命中目标 {matched}，注入 {added}");
+            }
+            else if (logHit)
+            {
+                Utils.commonLogger.Info($"[战利品探针] {kind} {location}: 命中成功 — 扫描 {scanned}，命中目标 {matched}，注入 {added}");
             }
         }
     }

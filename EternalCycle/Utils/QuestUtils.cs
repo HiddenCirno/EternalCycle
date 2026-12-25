@@ -1562,7 +1562,7 @@ namespace EternalCycleServer
                         }
                     });
                     copyreward.Target = copyreward.Items[0].Id;
-                    copyreward.TraderId = new StringOrInt(null, (int)recipeUnlockRewardData.RecipeData.AreaType);
+                    copyreward.TraderId = (int)recipeUnlockRewardData.RecipeData.AreaType;   // 同上：union 隐式由 int 构造
                     copyreward.LoyaltyLevel = (int)recipeUnlockRewardData.RecipeData.AreaLevel;
                     target[queststage].Add(copyreward);
                     EventManager.DataLoadEvent.LoadLockedRecipeEvent += (eventContext) =>
@@ -1597,7 +1597,7 @@ namespace EternalCycleServer
                         copyreward.Items.Add(item);
                     }
                     copyreward.Target = copyreward.Items[0].Id;
-                    copyreward.TraderId = new StringOrInt(traderid, null);
+                    copyreward.TraderId = (string)traderid;   // 5.0.0 正式版：StringOrInt 变成 union(string, int)，没有 (string, int?) 构造了
                     copyreward.LoyaltyLevel = assortUnlockRewardData.AssortData.TrustLevel;
                     target[queststage].Add(copyreward);
                     EventManager.DataLoadEvent.LoadLockedTraderAssortEvent += (eventContext) =>

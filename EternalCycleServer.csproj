@@ -4,6 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>VulcanCore</RootNamespace>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- 5.0.0 正式版服务端用了 C# 预览期的 union 类型（Item.Location / StringOrInt） -->
+    <LangVersion>preview</LangVersion>
     <Nullable>enable</Nullable>
     <OutputType>Library</OutputType>
 	  <NoWarn>CS8622</NoWarn>
