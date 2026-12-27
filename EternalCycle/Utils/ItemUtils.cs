@@ -1140,6 +1140,29 @@ namespace EternalCycleServer
         }
 
         /// <summary>
+        /// 取得某个跳蚤市场分类及其所有子分类的 id 集合（5.0 官方把子弹按口径、钥匙按地图拆成了子分类）
+        /// </summary>
+        public static HashSet<MongoId> GetRagfairTagWithChildren(MongoId ragfairtag, LoadModContext context)
+        {
+            var result = new HashSet<MongoId> { ragfairtag };
+            var categories = context.DB.GetHandbook().Categories;
+            if (categories == null) return result;
+            bool changed = true;
+            while (changed)
+            {
+                changed = false;
+                foreach (var category in categories)
+                {
+                    if (category.ParentId is MongoId parent && result.Contains(parent) && result.Add(category.Id))
+                    {
+                        changed = true;
+                    }
+                }
+            }
+            return result;
+        }
+
+        /// <summary>
         /// 根据跳蚤市场标签处理列表
         /// </summary>
         /// <typeparam name="T">类型, 支持HashSet/List.MongoId/string</typeparam>
@@ -1156,8 +1179,9 @@ namespace EternalCycleServer
             var items = context.DB.GetItems();
             if (handbook == null || items == null) return;
 
-            // 2. 筛选出当前跳蚤分类下的所有Handbook物品项
-            var list = handbook.Where(x => x.ParentId == ragfairtag);
+            // 2. 筛选出当前跳蚤分类及其所有子分类下的所有Handbook物品项
+            var tagIds = GetRagfairTagWithChildren(ragfairtag, context);
+            var list = handbook.Where(x => tagIds.Contains(x.ParentId));
 
             foreach (var item in list)
             {
@@ -1961,7 +1985,8 @@ namespace EternalCycleServer
         /// <returns>符合标签的物品ID表</returns>
         public static List<MongoId> GetItemListByRagfairTag(MongoId ragfairTag, LoadModContext context)
         {
-            return context.DB.GetHandbook().Items.Where(x => x.ParentId == ragfairTag).Select(x => x.Id).ToList();
+            var tagIds = GetRagfairTagWithChildren(ragfairTag, context);
+            return context.DB.GetHandbook().Items.Where(x => tagIds.Contains(x.ParentId)).Select(x => x.Id).ToList();
         }
     }
 }

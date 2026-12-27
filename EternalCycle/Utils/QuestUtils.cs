@@ -449,6 +449,23 @@ namespace EternalCycleServer
         }
 
         /// <summary>
+        /// 克隆原版条件模板，并清除模板自带的父级/可选目标残留。
+        /// 5.0 的任务条件可能挂在父子目标树上（例如第一个 FindItem 模板带着 CompletableItem 的 parentId），
+        /// 客户端把 parentId 非空且 isNecessary != true 的条件当作“可选目标”(OptionalTasks)。
+        /// 这里只清模板残留；玩家自定义的 parent 由 InitQuestConditionBase 稍后按 questData 重新挂接，不会被清掉。
+        /// </summary>
+        public static QuestCondition CloneConditionTemplate(this QuestCondition condition, LoadModContext context)
+        {
+            var clone = context.Cloner.Clone(condition);
+            clone.ParentId = string.Empty;
+            if (clone.Properties != null)
+            {
+                clone.Properties.ParentId = string.Empty;
+            }
+            return clone;
+        }
+
+        /// <summary>
         /// 拓展方法, 定义任务基础数据, ID, 可选, 可见性, 内置本地化
         /// </summary>
         /// <param name="conditon"></param>
@@ -485,6 +502,10 @@ namespace EternalCycleServer
             if (questData.ParentConditionsId != null)
             {
                 conditon.ParentId = questData.ParentConditionsId;
+                if (conditon.Properties != null)
+                {
+                    conditon.Properties.ParentId = conditon.ParentId ?? string.Empty;
+                }
             }
             if (questData.Locale != null)
             {
@@ -510,7 +531,7 @@ namespace EternalCycleServer
             var condition = GetConditionTemplate(EQuestConditionsTypeCache.FindItem, "FindItem", context);
             if (condition == null) return;
             //复制引用
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(findItemData, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(findItemData, context);
             copycondition.OnlyFoundInRaid = findItemData.FindInRaid;
             copycondition.Index = conditions.Count;
             //这里肯定是List, 直接操作
@@ -547,7 +568,7 @@ namespace EternalCycleServer
         {
             var condition = GetConditionTemplate(EQuestConditionsTypeCache.FindItem, "FindItem", context);
             if (condition == null) return;
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(findItemData, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(findItemData, context);
             copycondition.OnlyFoundInRaid = findItemData.FindInRaid;
             copycondition.Index = conditions.Count;
             copycondition.Target.List.Clear();
@@ -573,7 +594,7 @@ namespace EternalCycleServer
             var condition = GetConditionTemplate(EQuestConditionsTypeCache.HandoverItem, "HandoverItem", context);
             if (condition == null) return;
             var zhCNLang = context.DB.GetLocales().Global["ch"];
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(handItemData, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(handItemData, context);
             copycondition.OnlyFoundInRaid = handItemData.FindInRaid;
             copycondition.Index = conditions.Count;
             copycondition.Target.List.Clear();
@@ -606,7 +627,7 @@ namespace EternalCycleServer
         {
             var condition = GetConditionTemplate(EQuestConditionsTypeCache.HandoverItem, "HandoverItem", context);
             if (condition == null) return;
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(handItemData, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(handItemData, context);
             copycondition.OnlyFoundInRaid = handItemData.FindInRaid;
             copycondition.Index = conditions.Count;
             copycondition.Target.List.Clear();
@@ -640,7 +661,7 @@ namespace EternalCycleServer
                 cacheConditions[EQuestConditionsTypeCache.Elimination] = condition;
             }
             if (condition == null) return;
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(killTargetData, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(killTargetData, context);
             copycondition.Counter.Id = $"{killTargetData.Id}_Counter".ConvertHashID();
             copycondition.Counter.Conditions.Clear();
             copycondition.OneSessionOnly = killTargetData.CompleteInOneRaid;
@@ -773,7 +794,7 @@ namespace EternalCycleServer
                 .SelectMany(q => q.Value.Conditions.AvailableForStart)
                 .FirstOrDefault(c => c.ConditionType == "Level");
             if (condition == null) return;
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(reachLevelData, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(reachLevelData, context);
             copycondition.Index = conditions.Count;
             copycondition.CompareMethod = ">=";
             if (reachLevelData.ParentVisible != null)
@@ -796,7 +817,7 @@ namespace EternalCycleServer
                 .SelectMany(q => q.Value.Conditions.AvailableForStart)
                 .FirstOrDefault(c => c.ConditionType == "Level");
             if (condition == null) return;
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(reachPrestigeLevelData, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(reachPrestigeLevelData, context);
             copycondition.ConditionType = "PrestigeLevel";
             copycondition.Index = conditions.Count;
             copycondition.CompareMethod = EnumUtils.GetCompareType(reachPrestigeLevelData.CompareType);
@@ -821,7 +842,7 @@ namespace EternalCycleServer
                 cacheConditions[EQuestConditionsTypeCache.Completion] = condition;
             }
             if (condition == null) return;
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(visitPlaceData, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(visitPlaceData, context);
             copycondition.Counter.Id = $"{visitPlaceData.Id}_Counter".ConvertHashID();
             copycondition.Counter.Conditions.Clear();
             copycondition.OneSessionOnly = visitPlaceData.CompleteInOneRaid;
@@ -848,7 +869,7 @@ namespace EternalCycleServer
         {
             var condition = GetConditionTemplate(EQuestConditionsTypeCache.LeaveItemAtLocation, "LeaveItemAtLocation", context);
             if (condition == null) return;
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(placeItemData, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(placeItemData, context);
             copycondition.Index = conditions.Count;
             copycondition.Target = new ListOrT<string>(new List<string>(), null);
             copycondition.Target.List.Add(placeItemData.ItemId);
@@ -871,7 +892,7 @@ namespace EternalCycleServer
         {
             var condition = GetConditionTemplate(EQuestConditionsTypeCache.LeaveItemAtLocation, "LeaveItemAtLocation", context);
             if (condition == null) return;
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(placeItemGroupData, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(placeItemGroupData, context);
             copycondition.Index = conditions.Count;
             copycondition.Target = new ListOrT<string>(new List<string>(), null);
             copycondition.Target.List.GenerateFromTag(placeItemGroupData.Items, placeItemGroupData.UseTag, context);
@@ -900,7 +921,7 @@ namespace EternalCycleServer
                 cacheConditions[EQuestConditionsTypeCache.Completion] = condition;
             }
             if (condition == null) return;
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(exitLocationData, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(exitLocationData, context);
             copycondition.Counter.Id = $"{exitLocationData.Id}_Counter".ConvertHashID();
             copycondition.Counter.Conditions.Clear();
             copycondition.OneSessionOnly = exitLocationData.CompleteInOneRaid;
@@ -961,7 +982,7 @@ namespace EternalCycleServer
                 .SelectMany(q => q.Value.Conditions.AvailableForStart)
                 .FirstOrDefault(c => c.ConditionType == "Level");
             if (condition == null) return;
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(reachTraderStandingData, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(reachTraderStandingData, context);
             copycondition.Index = conditions.Count;
             copycondition.CompareMethod = ">=";
             copycondition.ConditionType = "TraderStanding";
@@ -981,7 +1002,7 @@ namespace EternalCycleServer
 
             var condition = GetConditionTemplate(EQuestConditionsTypeCache.TraderLoyalty, "TraderLoyalty", context);
             if (condition == null) return;
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(reachTraderTrustLevelData, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(reachTraderTrustLevelData, context);
             copycondition.Index = conditions.Count;
             copycondition.CompareMethod = ">=";
             copycondition.Target = new ListOrT<string>(null, reachTraderTrustLevelData.TraderId);
@@ -999,7 +1020,7 @@ namespace EternalCycleServer
         {
             var condition = GetConditionTemplate(EQuestConditionsTypeCache.Skill, "Skill", context);
             if (condition == null) return;
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(reachSkillLevelData, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(reachSkillLevelData, context);
             copycondition.Index = conditions.Count;
             copycondition.CompareMethod = ">=";
             copycondition.Target = new ListOrT<string>(null, reachSkillLevelData.SkillType);
@@ -1017,7 +1038,7 @@ namespace EternalCycleServer
         {
             var condition = GetConditionTemplate(EQuestConditionsTypeCache.Quest, "Quest", context);
             if (condition == null) return;
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(completeQuestData, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(completeQuestData, context);
             copycondition.Index = conditions.Count;
             copycondition.Target = new ListOrT<string>(null, completeQuestData.QuestId);
             copycondition.Status = BitMapUtils.GetQuestStatusCode(completeQuestData.QuestStatus);
@@ -1045,7 +1066,7 @@ namespace EternalCycleServer
                 cacheConditions[EQuestConditionsTypeCache.Block] = condition;
             }
             if (condition == null) return;
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(customizationBlockData, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(customizationBlockData, context);
             copycondition.Index = conditions.Count;
             conditions.Add(copycondition);
         }
@@ -1065,7 +1086,7 @@ namespace EternalCycleServer
 
             if (condition == null) return;
 
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(weaponBuildData, context); // 复用已有的 ID、Visible 等设置
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(weaponBuildData, context); // 复用已有的 ID、Visible 等设置
             copycondition.Target = new ListOrT<string>(new List<string>() { weaponBuildData.Target.ToString() }, null);
             copycondition.ContainsItems?.Clear();
             copycondition.HasItemFromCategory?.Clear();
@@ -1140,7 +1161,7 @@ namespace EternalCycleServer
             }
             if (condition == null) return;
 
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(useItemData, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(useItemData, context);
             copycondition.Counter.Id = $"{useItemData.Id}_Counter".ConvertHashID();
             copycondition.Counter.Conditions.Clear();
             copycondition.OneSessionOnly = useItemData.CompleteInOneRaid;
@@ -1265,7 +1286,7 @@ namespace EternalCycleServer
                 cacheConditions[EQuestConditionsTypeCache.Completion] = condition;
             }
             if (condition == null) return;
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(launchFlare, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(launchFlare, context);
             copycondition.Counter.Id = $"{launchFlare.Id}_Counter".ConvertHashID();
             copycondition.Counter.Conditions.Clear();
             copycondition.OneSessionOnly = launchFlare.CompleteInOneRaid;
@@ -1292,7 +1313,7 @@ namespace EternalCycleServer
         {
             var condition = GetConditionTemplate(EQuestConditionsTypeCache.SellItemToTrader, "SellItemToTrader", context);
             if (condition == null) return;
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(sellItemData, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(sellItemData, context);
             copycondition.Index = conditions.Count;
             copycondition.Target.List.Clear();
             copycondition.Target.List.GenerateFromTag(sellItemData.Items, sellItemData.UseTag, context);
@@ -1315,7 +1336,7 @@ namespace EternalCycleServer
         {
             var condition = GetConditionTemplate(EQuestConditionsTypeCache.PlaceBeacon, "PlaceBeacon", context);
             if (condition == null) return;
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(placeBeaconData, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(placeBeaconData, context);
             copycondition.Index = conditions.Count;
             copycondition.Target = new ListOrT<string>(new List<string>(), null);
             if (placeBeaconData.ItemId != null)
@@ -1342,7 +1363,7 @@ namespace EternalCycleServer
         {
             var condition = GetConditionTemplate(EQuestConditionsTypeCache.HideoutArea, "HideoutArea", context);
             if (condition == null) return;
-            var copycondition = context.Cloner.Clone(condition).InitQuestConditionBase(areaLevelData, context);
+            var copycondition = condition.CloneConditionTemplate(context).InitQuestConditionBase(areaLevelData, context);
             copycondition.Index = conditions.Count;
             copycondition.AreaType = areaLevelData.AreaType ?? SPTarkov.Server.Core.Models.Enums.Hideout.HideoutAreas.Stash;
             copycondition.Value = areaLevelData.AreaLevel;
