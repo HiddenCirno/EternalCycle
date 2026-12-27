@@ -117,6 +117,7 @@ namespace EternalCycleServer
         {
             // 换成 context.DB 调用
             var suit = GenerateSuit(customSuit);
+            EnsureClothingSidesMatchSuite(suit, context);
             var trader = context.DB.GetTrader(suit.Tid) ?? context.DB.GetTrader(Traders.RAGMAN);
             var suits = trader.Suits;
             suits.Add(suit);
@@ -126,8 +127,58 @@ namespace EternalCycleServer
         {
             // 换成 context.DB 调用
             var suit = GenerateSuit(customSuit);
+            EnsureClothingSidesMatchSuite(suit, context);
             var suits = context.DB.GetTrader(traderId).Suits;
             suits.Add(suit);
+        }
+
+        /// <summary>
+        /// 5.0 客户端在战术服商店新增了阵营筛选，会按服装件（Body/Hands/Feet）的 Side 过滤。
+        /// 自定义套装通常声明 Side 为 Bear/Usec，但可能引用 Side 只有 Savage 的原版 Boss 服装件，
+        /// 导致这些套装在 5.0 客户端被阵营筛选隐藏（4.1 客户端没有此筛选）。
+        /// 这里把套装自身声明的阵营补到其引用的服装件上，使自定义套装在 5.0 中可见。
+        /// </summary>
+        public static void EnsureClothingSidesMatchSuite(Suit suit, LoadModContext context)
+        {
+            var customs = context.DB.GetCustomization();
+            if (!customs.TryGetValue(suit.SuiteId, out var suiteItem))
+            {
+                return;
+            }
+
+            var suiteProps = suiteItem.Properties;
+            var suiteSide = suiteProps?.Side;
+            if (suiteProps == null || suiteSide == null || suiteSide.Count == 0)
+            {
+                return;
+            }
+
+            void MergeSide(MongoId? clothingId)
+            {
+                if (!clothingId.HasValue || !customs.TryGetValue(clothingId.Value, out var clothing))
+                {
+                    return;
+                }
+
+                var props = clothing.Properties;
+                if (props == null)
+                {
+                    return;
+                }
+
+                props.Side ??= new List<string>();
+                foreach (var side in suiteSide)
+                {
+                    if (!string.IsNullOrEmpty(side) && !props.Side.Contains(side))
+                    {
+                        props.Side.Add(side);
+                    }
+                }
+            }
+
+            MergeSide(suiteProps.Body);
+            MergeSide(suiteProps.Hands);
+            MergeSide(suiteProps.Feet);
         }
 
         public static Suit GenerateSuit(CustomSuit customSuit)
