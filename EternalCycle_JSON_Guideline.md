@@ -1178,6 +1178,8 @@ PostDataLoad
 | 1024 | GroundZero | 起点（Ground Zero） |
 | 2048 | GroundZero_High | 起点（高等级） |
 | 4096 | Labyrinth | 迷宫 |
+| 8192 | Icebreaker | 破冰船 |
+| 16384 | Laboratory_Dark | 关灯实验室 |
 
 > 注：常量名以源码为准（`Custom=1` 对应海关地图的枚举常量）。
 

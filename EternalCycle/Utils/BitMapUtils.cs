@@ -25,7 +25,9 @@ namespace EternalCycleServer
             { ELocationType.TarkovStreets, "TarkovStreets" },
             { ELocationType.GroundZero, "Sandbox" },
             { ELocationType.GroundZero_High, "Sandbox_high" },
-            { ELocationType.Labyrinth, "Labyrinth" }
+            { ELocationType.Labyrinth, "Labyrinth" },
+            { ELocationType.Icebreaker, "Icebreaker" },
+            { ELocationType.Laboratory_Dark, "laboratory_dark" }
         };
 
         /// <summary>
@@ -45,7 +47,9 @@ namespace EternalCycleServer
             { ELocationType.TarkovStreets, "tarkovstreets" },
             { ELocationType.GroundZero, "sandbox" },
             { ELocationType.GroundZero_High, "sandbox_high" },
-            { ELocationType.Labyrinth, "labyrinth" }
+            { ELocationType.Labyrinth, "labyrinth" },
+            { ELocationType.Icebreaker, "icebreaker" },
+            { ELocationType.Laboratory_Dark, "laboratory_dark" }
         };
 
         /// <summary>
@@ -65,7 +69,9 @@ namespace EternalCycleServer
             { ELocationType.TarkovStreets, "TarkovStreets" },
             { ELocationType.GroundZero, "Sandbox" },
             { ELocationType.GroundZero_High, "SandboxHigh" },
-            { ELocationType.Labyrinth, "Labyrinth" }
+            { ELocationType.Labyrinth, "Labyrinth" },
+            { ELocationType.Icebreaker, "Icebreaker" },
+            { ELocationType.Laboratory_Dark, "LaboratoryDark" }
         };
 
         //用于运算的预缓存表

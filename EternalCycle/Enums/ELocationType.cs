@@ -16,5 +16,7 @@ public enum ELocationType
     TarkovStreets = 1 << 9,     // 512
     GroundZero = 1 << 10,       // 1024
     GroundZero_High = 1 << 11,  // 2048
-    Labyrinth = 1 << 12         // 4096
+    Labyrinth = 1 << 12,        // 4096
+    Icebreaker = 1 << 13,       // 8192
+    Laboratory_Dark = 1 << 14   // 16384
 }
