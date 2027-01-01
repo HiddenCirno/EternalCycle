@@ -573,12 +573,15 @@ namespace EternalCycleServer
                 }
                 zhCNLang.AddTransformer(lang =>
                 {
-                    foreach (var kvp in lang)
+                    if (lang == null) return lang;
+                    // 只遍历本奖池的物品 key，避免整张语言表逐条扫描 + List.Contains。
+                    foreach (var key in itemlist)
                     {
-                        if (kvp.Value != null && kvp.Value.Contains("<color=#FFFFFF><b>\n由") && itemlist.Contains(kvp.Key))
+                        if (lang.TryGetValue(key, out var value)
+                            && value != null
+                            && value.Contains("<color=#FFFFFF><b>\n由"))
                         {
-                            //lang[kvp.Key] = $"{lang[kvp.Key]}\n{result}";
-                            lang[kvp.Key] = kvp.Value.Replace("<color=#FFFFFF><b>\n由", $"{result}\n<color=#FFFFFF><b>\n由");
+                            lang[key] = value.Replace("<color=#FFFFFF><b>\n由", $"{result}\n<color=#FFFFFF><b>\n由");
                         }
                     }
                     return lang;

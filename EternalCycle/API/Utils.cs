@@ -152,10 +152,13 @@ namespace EternalCycleServer
         {
             if (string.IsNullOrEmpty(input)) return string.Empty;
 
-            using SHA1 sha1 = SHA1.Create();
+            // 同一个自定义 ID 会被反复反序列化/转换：先查映射表，避免重复 SHA1 与分配。
+            if (hashIdList.TryGetValue(input, out var cached))
+                return cached;
 
-            byte[] hash = sha1.ComputeHash(Encoding.UTF8.GetBytes(input));
-            string result = Convert.ToHexString(hash).ToLowerInvariant()[..24];
+            // SHA1.HashData 是静态线程安全实现，不需要每次请求都创建一个 SHA1 实例。
+            byte[] hash = SHA1.HashData(Encoding.UTF8.GetBytes(input));
+            string result = Convert.ToHexStringLower(hash)[..24];
 
             // 投入映射表
             hashIdList.TryAdd(input, result);

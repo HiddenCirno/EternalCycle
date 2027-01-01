@@ -326,6 +326,44 @@ namespace EternalCycleServer
             private readonly ServerLocalisationService _serverLocalisationService;
             private readonly ICloner _cloner;
             private readonly ItemHelper _itemHelper;
+
+            // 反射查找结果缓存：SyncStashExtend 每次请求原本都会遍历 InventoryHelper 的全部方法。
+            private static MethodInfo _getStashSlotMapMethod;
+            private static MethodInfo _getSortingTableSlotMapMethod;
+            private static MethodInfo _syncStashMethod;
+            private static MethodInfo _removeTraderRagfairRelatedUpdPropertiesMethod;
+            private static readonly object ReflectionCacheLock = new();
+
+            private static void EnsureHelperMethodsCached()
+            {
+                if (_syncStashMethod != null
+                    && _getStashSlotMapMethod != null
+                    && _getSortingTableSlotMapMethod != null
+                    && _removeTraderRagfairRelatedUpdPropertiesMethod != null)
+                    return;
+
+                lock (ReflectionCacheLock)
+                {
+                    if (_syncStashMethod != null
+                        && _getStashSlotMapMethod != null
+                        && _getSortingTableSlotMapMethod != null
+                        && _removeTraderRagfairRelatedUpdPropertiesMethod != null)
+                        return;
+
+                    var inventoryHelperType = typeof(InventoryHelper);
+                    var allMethods = AccessTools.GetDeclaredMethods(inventoryHelperType);
+                    _getStashSlotMapMethod ??= AccessTools.Method(inventoryHelperType, "GetStashSlotMap");
+                    _getSortingTableSlotMapMethod ??= AccessTools.Method(inventoryHelperType, "GetSortingTableSlotMap");
+                    _syncStashMethod ??= allMethods.FirstOrDefault(m =>
+                        m.Name.Contains("Inventory") &&
+                        m.GetParameters().Length == 6 &&
+                        m.GetParameters()[0].ParameterType == typeof(int[,]) &&
+                        m.GetParameters()[1].ParameterType == typeof(int[,]));
+                    _removeTraderRagfairRelatedUpdPropertiesMethod ??=
+                        AccessTools.Method(inventoryHelperType, "RemoveTraderRagfairRelatedUpdProperties");
+                }
+            }
+
             public ProfileStashSyncService(
                 InventoryHelper inventoryHelper,
                 HttpResponseUtil httpResponseUtil,
@@ -394,19 +432,16 @@ namespace EternalCycleServer
                 ItemEventRouterResponse output)
             {
                 var itemSnapshot = _cloner.Clone(request.StashData);
-                var allMethods = AccessTools.GetDeclaredMethods(typeof(InventoryHelper));
-                var stashFS2D = (int[,])AccessTools.Method(typeof(InventoryHelper), "GetStashSlotMap")
+                EnsureHelperMethodsCached();
+                if (_getStashSlotMapMethod == null || _removeTraderRagfairRelatedUpdPropertiesMethod == null)
+                    return;
+                var stashFS2D = (int[,])_getStashSlotMapMethod
                     .Invoke(_inventoryHelper, new object[] { pmcData });
                 if (stashFS2D == null)
                     return;
-                var sortingTableFS2D = AccessTools.Method(typeof(InventoryHelper), "GetSortingTableSlotMap")
+                var sortingTableFS2D = _getSortingTableSlotMapMethod?
                     .Invoke(_inventoryHelper, new object[] { pmcData });
-                var syncMethod = allMethods.FirstOrDefault(m =>
-                    m.Name.Contains("Inventory") &&
-                    m.GetParameters().Length == 6 &&
-                    m.GetParameters()[0].ParameterType == typeof(int[,]) &&
-                    m.GetParameters()[1].ParameterType == typeof(int[,]));
-                syncMethod?.Invoke(_inventoryHelper, new object[]
+                _syncStashMethod?.Invoke(_inventoryHelper, new object[]
                 {
             stashFS2D,
             sortingTableFS2D,
@@ -418,7 +453,7 @@ namespace EternalCycleServer
                 if (output.Warnings?.Count > 0)
                     return;
                 ResetItemState(itemSnapshot);
-                AccessTools.Method(typeof(InventoryHelper), "RemoveTraderRagfairRelatedUpdProperties")
+                _removeTraderRagfairRelatedUpdPropertiesMethod
                     .Invoke(_inventoryHelper, new object[] { itemSnapshot[0].Upd });
                 try
                 {
@@ -472,7 +507,8 @@ namespace EternalCycleServer
          ICloner cloner,
          EternalCycle vulcanCore,
          LocaleService localeService,   // <- 从内部提取到这里的注入
-         ProfileHelper profileHelper    // <- 从内部提取到这里的注入
+         ProfileHelper profileHelper,   // <- 从内部提取到这里的注入
+         TradersTable tradersTable
         ) : StaticRouter(jsonUtil, [
 
         /* 这俩删了, 备份后面单独写
@@ -661,6 +697,24 @@ namespace EternalCycleServer
 
                 var zones = QuestZoneUtils.GetZones(cloner);
                 return ValueTask.FromResult<object>(jsonUtil.Serialize(zones));
+            }
+        ),
+
+        // 永恒时序专用路由：只返回 customization_seller=true 的自定义商人 ID，
+        // 不走公共的 /singleplayer/moddedTraders，避免与其他模组（VisitAPI 等）冲突。
+        new RouteAction(
+            "/eternalcycle/customizationtraders",
+            (_, _, _, _, _) =>
+            {
+                var response = new CustomizationTradersResponse();
+                foreach (var trader in tradersTable)
+                {
+                    if (trader.Value?.Base?.CustomizationSeller == true && trader.Key != Traders.RAGMAN)
+                    {
+                        response.ModdedTraders.Add(trader.Key.ToString());
+                    }
+                }
+                return ValueTask.FromResult<object>(jsonUtil.Serialize(response));
             }
         )
      ]);

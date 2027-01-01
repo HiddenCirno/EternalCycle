@@ -1,5 +1,6 @@
 ﻿using HarmonyLib;
 using SPTarkov.Reflection.Patching;
+using SPTarkov.Server.Core.Models.Common;
 using SPTarkov.Server.Core.Models.Eft.Match;
 using SPTarkov.Server.Core.Services.InRaid;
 using System;
@@ -18,7 +19,8 @@ namespace EternalCycleServer
     /// </summary>
     public class LootResponseProbePatch : AbstractPatch
     {
-        private static readonly HashSet<string> _customIds = new HashSet<string>();
+        // 直接存 MongoId 结构做比较，避免为每件战利品调用 Template.ToString() 分配字符串。
+        private static readonly HashSet<MongoId> _customIds = new HashSet<MongoId>();
 
         protected override MethodBase GetTargetMethod()
         {
@@ -51,7 +53,10 @@ namespace EternalCycleServer
             {
                 if (_customIds.Count == 0)
                 {
-                    foreach (var v in Utils.hashIdList.Values) _customIds.Add(v);
+                    foreach (var v in Utils.hashIdList.Values)
+                    {
+                        if (!string.IsNullOrEmpty(v)) _customIds.Add(new MongoId(v));
+                    }
                 }
 
                 var loot = __result?.LocationLoot?.Loot;
@@ -69,12 +74,16 @@ namespace EternalCycleServer
                     if (sp?.Items == null) continue;
                     foreach (var it in sp.Items)
                     {
+                        if (it == null) continue;
                         total++;
-                        var tpl = it?.Template.ToString();
-                        if (tpl != null && _customIds.Contains(tpl))
+                        if (_customIds.Contains(it.Template))
                         {
                             custom++;
-                            if (samples.Count < 6 && !samples.Contains(tpl)) samples.Add(tpl);
+                            if (samples.Count < 6)
+                            {
+                                var tpl = it.Template.ToString();
+                                if (!samples.Contains(tpl)) samples.Add(tpl);
+                            }
                         }
                     }
                 }
